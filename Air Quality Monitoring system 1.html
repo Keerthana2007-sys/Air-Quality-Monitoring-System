@@ -1,0 +1,782 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AI-Based Solar-Powered Air Quality Monitoring</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;800&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --bg-gradient: linear-gradient(135deg, #0f2027, #203a43, #2c5364);
+            --glass-bg: rgba(255, 255, 255, 0.05);
+            --glass-border: rgba(255, 255, 255, 0.1);
+            --text-main: #ffffff;
+            --text-muted: #e2e8f0;
+            --good: #48bb78;
+            --moderate: #ecc94b;
+            --unhealthy: #ed8936;
+            --hazardous: #e53e3e;
+            --card-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.37);
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            font-family: 'Inter', sans-serif;
+        }
+
+        body {
+            background: var(--bg-gradient);
+            color: var(--text-main);
+            min-height: 100vh;
+            padding: 20px;
+        }
+
+        /* Glassmorphism Classes */
+        .glass {
+            background: var(--glass-bg);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            border: 1px solid var(--glass-border);
+            border-radius: 16px;
+            box-shadow: var(--card-shadow);
+        }
+
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+        }
+
+        header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 24px;
+            margin-bottom: 24px;
+        }
+
+        .header-titles h1 {
+            font-size: 1.8rem;
+            margin-bottom: 8px;
+            font-weight: 800;
+            text-shadow: 0 2px 4px rgba(0, 0, 0, 0.3);
+        }
+
+        .header-titles p {
+            color: var(--text-muted);
+            font-size: 1rem;
+        }
+
+        .status-container {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            background: rgba(0, 0, 0, 0.25);
+            padding: 10px 20px;
+            border-radius: 30px;
+            box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.2);
+        }
+
+        .location {
+            font-weight: 600;
+            margin-right: 12px;
+            border-right: 1px solid var(--glass-border);
+            padding-right: 12px;
+        }
+
+        .status-dot {
+            width: 14px;
+            height: 14px;
+            border-radius: 50%;
+            background-color: var(--hazardous);
+            /* Default red */
+            transition: background-color 0.3s ease, box-shadow 0.3s ease;
+            box-shadow: 0 0 10px var(--hazardous);
+        }
+
+        .status-text {
+            font-size: 0.95rem;
+            font-weight: 600;
+        }
+
+        .connected {
+            background-color: var(--good);
+            box-shadow: 0 0 12px var(--good);
+        }
+
+        /* Alert Banner */
+        #alert-banner {
+            display: none;
+            background: rgba(229, 62, 62, 0.85);
+            border: 1px solid var(--hazardous);
+            color: #ffffff;
+            padding: 20px;
+            border-radius: 12px;
+            margin-bottom: 24px;
+            text-align: center;
+            font-weight: 800;
+            font-size: 1.3rem;
+            letter-spacing: 1px;
+            animation: pulse 1.5s infinite;
+            box-shadow: 0 8px 32px rgba(229, 62, 62, 0.5);
+            text-shadow: 0 2px 4px rgba(0, 0, 0, 0.3);
+        }
+
+        @keyframes pulse {
+            0% {
+                box-shadow: 0 0 0 0 rgba(229, 62, 62, 0.7);
+            }
+
+            50% {
+                box-shadow: 0 0 0 20px rgba(229, 62, 62, 0);
+            }
+
+            100% {
+                box-shadow: 0 0 0 0 rgba(229, 62, 62, 0);
+            }
+        }
+
+        /* Controls */
+        .controls {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 24px;
+            background: rgba(0, 0, 0, 0.1);
+            padding: 15px 24px;
+            border-radius: 12px;
+        }
+
+        .btn {
+            background: rgba(255, 255, 255, 0.15);
+            border: 1px solid rgba(255, 255, 255, 0.3);
+            color: white;
+            padding: 10px 24px;
+            border-radius: 8px;
+            cursor: pointer;
+            transition: all 0.3s cubic-bezier(0.25, 0.8, 0.25, 1);
+            font-weight: 600;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .btn:hover {
+            background: rgba(255, 255, 255, 0.25);
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.2);
+            transform: translateY(-2px);
+        }
+
+        .btn:active {
+            transform: translateY(0);
+        }
+
+        .last-updated {
+            font-size: 0.95rem;
+            color: var(--text-muted);
+            font-weight: 600;
+        }
+
+        /* Analytics Overview */
+        .analytics {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+            gap: 16px;
+            margin-bottom: 24px;
+        }
+
+        .analytic-item {
+            padding: 16px;
+            text-align: center;
+            background: linear-gradient(135deg, rgba(255, 255, 255, 0.05), rgba(255, 255, 255, 0.01));
+            border-radius: 12px;
+            border-top: 1px solid rgba(255, 255, 255, 0.1);
+        }
+
+        .analytic-item span.label {
+            display: block;
+            font-size: 0.85rem;
+            color: #cbd5e1;
+            text-transform: uppercase;
+            letter-spacing: 1.5px;
+            margin-bottom: 8px;
+            font-weight: 600;
+        }
+
+        .analytic-item span.val {
+            font-size: 1.8rem;
+            font-weight: 800;
+            text-shadow: 0 2px 4px rgba(0, 0, 0, 0.2);
+        }
+
+        /* Cards Grid */
+        .grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+            gap: 24px;
+            margin-bottom: 32px;
+        }
+
+        .card {
+            padding: 24px;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            position: relative;
+            overflow: hidden;
+            transition: transform 0.3s ease, box-shadow 0.3s ease;
+        }
+
+        .card:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 12px 40px 0 rgba(0, 0, 0, 0.45);
+        }
+
+        .card::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            height: 5px;
+            background: linear-gradient(90deg, rgba(255, 255, 255, 0.1), rgba(255, 255, 255, 0.4), rgba(255, 255, 255, 0.1));
+        }
+
+        .card h3 {
+            font-size: 1.1rem;
+            color: var(--text-muted);
+            margin-bottom: 16px;
+            font-weight: 600;
+            letter-spacing: 0.5px;
+        }
+
+        .card-value {
+            font-size: 3.5rem;
+            font-weight: 800;
+            line-height: 1;
+            margin-bottom: 8px;
+            text-shadow: 0 2px 10px rgba(0, 0, 0, 0.2);
+        }
+
+        .card-unit {
+            font-size: 1.2rem;
+            font-weight: 600;
+            color: #94a3b8;
+            margin-left: 4px;
+        }
+
+        .card-desc {
+            font-size: 0.95rem;
+            margin-top: 16px;
+            color: var(--text-muted);
+            padding-top: 16px;
+            border-top: 1px solid rgba(255, 255, 255, 0.1);
+        }
+
+        /* Specific card colors */
+        .color-good {
+            color: var(--good);
+            text-shadow: 0 0 15px rgba(72, 187, 120, 0.5);
+        }
+
+        .color-moderate {
+            color: var(--moderate);
+            text-shadow: 0 0 15px rgba(236, 201, 75, 0.5);
+        }
+
+        .color-unhealthy {
+            color: var(--unhealthy);
+            text-shadow: 0 0 15px rgba(237, 137, 54, 0.5);
+        }
+
+        .color-hazardous {
+            color: var(--hazardous);
+            text-shadow: 0 0 15px rgba(229, 62, 62, 0.5);
+        }
+
+        /* Charts Grid */
+        .charts-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(400px, 1fr));
+            gap: 24px;
+        }
+
+        .chart-container {
+            padding: 24px;
+            height: 400px;
+            position: relative;
+        }
+
+        @media (max-width: 768px) {
+            header {
+                flex-direction: column;
+                align-items: flex-start;
+                gap: 16px;
+            }
+
+            .charts-grid {
+                grid-template-columns: 1fr;
+            }
+
+            .card-value {
+                font-size: 2.8rem;
+            }
+
+            .controls {
+                flex-direction: column;
+                gap: 16px;
+                align-items: stretch;
+                text-align: center;
+            }
+        }
+
+        /* Spinner */
+        .spinner {
+            display: inline-block;
+            width: 18px;
+            height: 18px;
+            border: 3px solid rgba(255, 255, 255, 0.3);
+            border-radius: 50%;
+            border-top-color: #fff;
+            animation: spin 1s cubic-bezier(0.5, 0.1, 0.4, 0.9) infinite;
+        }
+
+        @keyframes spin {
+            to {
+                transform: rotate(360deg);
+            }
+        }
+    </style>
+</head>
+
+<body>
+
+    <div class="container">
+        <!-- Header -->
+        <header class="glass">
+            <div class="header-titles">
+                <h1>AI-Based Solar-Powered Air Quality Monitoring</h1>
+                <p>Real-Time IoT Environmental Monitoring</p>
+            </div>
+            <div class="status-container">
+                <span class="location">📍 SRM INSTITUTE OF SCIENCE AND TECHNOLOGY</span>
+                <div id="status-dot" class="status-dot"></div>
+                <span id="status-text" class="status-text">Disconnected</span>
+            </div>
+        </header>
+
+        <!-- Alert Banner -->
+        <div id="alert-banner" class="glass">
+            ⚠️ HIGH POLLUTION DETECTED! IMMEDIATE ACTION REQUIRED.
+        </div>
+
+        <!-- Controls & Meta-->
+        <div class="controls glass">
+            <button class="btn" id="refresh-btn" onclick="fetchData()">
+                <span id="loading-spinner" class="spinner" style="display:none;"></span>
+                Refresh Data
+            </button>
+            <div class="last-updated">Last Updated: <span id="timestamp-display">Waiting for data...</span></div>
+        </div>
+
+        <!-- Analytics -->
+        <div class="analytics glass">
+            <div class="analytic-item">
+                <span class="label">Avg Gas</span>
+                <span class="val" id="avg-gas">--</span>
+            </div>
+            <div class="analytic-item">
+                <span class="label">Min Gas</span>
+                <span class="val" id="min-gas">--</span>
+            </div>
+            <div class="analytic-item">
+                <span class="label">Max Gas</span>
+                <span class="val" id="max-gas">--</span>
+            </div>
+        </div>
+
+        <!-- Main Cards -->
+        <div class="grid">
+            <!-- Card 1: Gas Level -->
+            <div class="card glass">
+                <h3>Gas Level</h3>
+                <div>
+                    <span id="gas-value" class="card-value">--</span>
+                    <span class="card-unit">ppm</span>
+                </div>
+                <div class="card-desc">Current sensor reading</div>
+            </div>
+
+            <!-- Card 2: Temperature -->
+            <div class="card glass">
+                <h3>Temperature</h3>
+                <div>
+                    <span id="temp-value" class="card-value">--</span>
+                    <span class="card-unit">°C</span>
+                </div>
+                <div class="card-desc">Ambient temperature</div>
+            </div>
+
+            <!-- Card 3: Air Quality Status -->
+            <div class="card glass">
+                <h3>Air Quality Status</h3>
+                <div>
+                    <span id="aqi-status" class="card-value" style="font-size: 2.4rem;">--</span>
+                </div>
+                <div class="card-desc">Based on gas thresholds</div>
+            </div>
+
+            <!-- Card 4: AI Prediction -->
+            <div class="card glass">
+                <h3>AI Prediction Trend</h3>
+                <div>
+                    <span id="prediction-value" class="card-value" style="font-size: 2.4rem;">--</span>
+                </div>
+                <div class="card-desc">AI-Based Prediction (Lightweight Model)</div>
+            </div>
+
+            <!-- Card 5: Energy Mode -->
+            <div class="card glass">
+                <h3>Energy Mode</h3>
+                <div>
+                    <span id="energy-mode" class="card-value" style="font-size: 2.2rem;">--</span>
+                </div>
+                <div class="card-desc">Dynamic power management</div>
+            </div>
+        </div>
+
+        <!-- Charts -->
+        <div class="charts-grid">
+            <div class="chart-container glass">
+                <canvas id="gasChart"></canvas>
+            </div>
+            <div class="chart-container glass">
+                <canvas id="tempChart"></canvas>
+            </div>
+        </div>
+    </div>
+
+    <!-- Application Logic -->
+    <script>
+        const API_URL = 'https://script.google.com/macros/s/AKfycbzCtnJ8ObtwACCXiExaixKlYG6EbXgrpNpNLI3cBSmNSsXGAYQWlvhPW1tP73RbmwfcMg/exec';
+
+        let gasDataHistory = [];
+        let tempDataHistory = [];
+        let labelsHistory = [];
+        const MAX_HISTORY = 20;
+
+        // Chart Instances
+        let gasChartInstance = null;
+        let tempChartInstance = null;
+
+        // Initialize notification permission
+        document.addEventListener('DOMContentLoaded', () => {
+            if ("Notification" in window) {
+                if (Notification.permission !== "granted" && Notification.permission !== "denied") {
+                    Notification.requestPermission();
+                }
+            }
+        });
+
+        // Initialize Charts
+        function initCharts() {
+            Chart.defaults.font.family = "'Inter', sans-serif";
+            Chart.defaults.color = '#e2e8f0';
+
+            const chartOptions = {
+                responsive: true,
+                maintainAspectRatio: false,
+                animation: {
+                    duration: 800,
+                    easing: 'easeOutQuart'
+                },
+                elements: {
+                    point: {
+                        radius: 3,
+                        hoverRadius: 6
+                    }
+                },
+                plugins: {
+                    legend: {
+                        display: false
+                    },
+                    tooltip: {
+                        backgroundColor: 'rgba(0,0,0,0.8)',
+                        padding: 12,
+                        cornerRadius: 8,
+                        titleFont: { size: 14, weight: 'bold' },
+                        bodyFont: { size: 14 }
+                    }
+                },
+                scales: {
+                    x: {
+                        ticks: { color: '#94a3b8', font: { size: 11 } },
+                        grid: { color: 'rgba(255,255,255,0.05)', drawBorder: false }
+                    },
+                    y: {
+                        ticks: { color: '#94a3b8', font: { size: 11 } },
+                        grid: { color: 'rgba(255,255,255,0.1)', drawBorder: false },
+                        beginAtZero: true
+                    }
+                }
+            };
+
+            const gasCtx = document.getElementById('gasChart').getContext('2d');
+
+            // Create gradients
+            const gasGradient = gasCtx.createLinearGradient(0, 0, 0, 400);
+            gasGradient.addColorStop(0, 'rgba(236, 201, 75, 0.5)');
+            gasGradient.addColorStop(1, 'rgba(236, 201, 75, 0.0)');
+
+            gasChartInstance = new Chart(gasCtx, {
+                type: 'line',
+                data: {
+                    labels: labelsHistory,
+                    datasets: [{
+                        label: 'Gas Level (ppm)',
+                        data: gasDataHistory,
+                        borderColor: '#ecc94b',
+                        backgroundColor: gasGradient,
+                        borderWidth: 3,
+                        fill: true,
+                        tension: 0.4,
+                        pointBackgroundColor: '#ecc94b'
+                    }]
+                },
+                options: {
+                    ...chartOptions,
+                    plugins: {
+                        ...chartOptions.plugins,
+                        title: { display: true, text: 'Gas Level vs Time', color: '#fff', font: { size: 16, weight: 'bold' }, padding: { bottom: 20 } }
+                    }
+                }
+            });
+
+            const tempCtx = document.getElementById('tempChart').getContext('2d');
+
+            const tempGradient = tempCtx.createLinearGradient(0, 0, 0, 400);
+            tempGradient.addColorStop(0, 'rgba(237, 137, 54, 0.5)');
+            tempGradient.addColorStop(1, 'rgba(237, 137, 54, 0.0)');
+
+            tempChartInstance = new Chart(tempCtx, {
+                type: 'line',
+                data: {
+                    labels: labelsHistory,
+                    datasets: [{
+                        label: 'Temperature (°C)',
+                        data: tempDataHistory,
+                        borderColor: '#ed8936',
+                        backgroundColor: tempGradient,
+                        borderWidth: 3,
+                        fill: true,
+                        tension: 0.4,
+                        pointBackgroundColor: '#ed8936'
+                    }]
+                },
+                options: {
+                    ...chartOptions,
+                    plugins: {
+                        ...chartOptions.plugins,
+                        title: { display: true, text: 'Temperature vs Time', color: '#fff', font: { size: 16, weight: 'bold' }, padding: { bottom: 20 } }
+                    }
+                }
+            });
+        }
+
+        // Fetch Data from API
+        async function fetchData() {
+            const spinner = document.getElementById('loading-spinner');
+            spinner.style.display = 'inline-block';
+
+            try {
+                // To avoid CORS mapping issues with google scripts during testing or slow requests, 
+                // we can manage response time
+                const controller = new AbortController();
+                const timeoutId = setTimeout(() => controller.abort(), 8000); // 8s timeout
+
+                const response = await fetch(API_URL, { signal: controller.signal });
+                clearTimeout(timeoutId);
+
+                if (!response.ok) throw new Error('Network response was not ok');
+
+                const data = await response.json();
+
+                updateConnectionStatus(true);
+                processData(data);
+
+            } catch (error) {
+                console.error('Error fetching data:', error);
+                updateConnectionStatus(false);
+                // Also show a timestamp update so user knows the last check failed
+                document.getElementById('timestamp-display').innerText = new Date().toLocaleTimeString() + " (Failed to update)";
+            } finally {
+                spinner.style.display = 'none';
+            }
+        }
+
+        function updateConnectionStatus(isConnected) {
+            const dot = document.getElementById('status-dot');
+            const text = document.getElementById('status-text');
+
+            if (isConnected) {
+                dot.className = 'status-dot connected';
+                text.innerText = 'Connected';
+            } else {
+                dot.className = 'status-dot';
+                text.innerText = 'Disconnected';
+            }
+        }
+
+        function processData(data) {
+            const timestamp = new Date().toLocaleTimeString();
+
+            // Extract values (handling API JSON structure or defaulting)
+            const gas = parseFloat(data.gas) || 0;
+            const temp = parseFloat(data.temp) || 0;
+
+            // Update Histories
+            if (labelsHistory.length >= MAX_HISTORY) {
+                labelsHistory.shift();
+                gasDataHistory.shift();
+                tempDataHistory.shift();
+            }
+
+            labelsHistory.push(timestamp);
+            gasDataHistory.push(gas);
+            tempDataHistory.push(temp);
+
+            // Trigger updates
+            updateUI(gas, temp, timestamp);
+            updateCharts();
+            handleAlerts(gas);
+            calculateAnalytics();
+        }
+
+        function updateUI(gas, temp, timestamp) {
+            // Update Timestamp
+            document.getElementById('timestamp-display').innerText = timestamp;
+
+            // 1. Gas Level
+            const gasValEl = document.getElementById('gas-value');
+            animateValue(gasValEl, parseFloat(gasValEl.innerText) || 0, gas, 500);
+
+            // 2. Temperature
+            const tempValEl = document.getElementById('temp-value');
+            animateValue(tempValEl, parseFloat(tempValEl.innerText) || 0, temp, 500);
+
+            // 3. AQI Status
+            const aqiEl = document.getElementById('aqi-status');
+            aqiEl.className = 'card-value'; // reset classes
+            if (gas < 150) {
+                aqiEl.innerText = "Good";
+                aqiEl.classList.add('color-good');
+            } else if (gas >= 150 && gas <= 300) {
+                aqiEl.innerText = "Moderate";
+                aqiEl.classList.add('color-moderate');
+            } else if (gas > 300 && gas <= 500) {
+                aqiEl.innerText = "Unhealthy";
+                aqiEl.classList.add('color-unhealthy');
+            } else {
+                aqiEl.innerText = "Hazardous";
+                aqiEl.classList.add('color-hazardous');
+            }
+
+            // 4. Prediction Trend
+            const trendEl = document.getElementById('prediction-value');
+            if (gasDataHistory.length < 2) {
+                trendEl.innerText = "Stable";
+            } else {
+                // A very lightweight prediction algorithm based on recent delta
+                const prev = gasDataHistory[gasDataHistory.length - 2];
+                const diff = gas - prev;
+                if (diff > 5) {
+                    trendEl.innerText = "Increasing 📈";
+                    trendEl.style.color = "var(--unhealthy)";
+                } else if (diff < -5) {
+                    trendEl.innerText = "Decreasing 📉";
+                    trendEl.style.color = "var(--good)";
+                } else {
+                    trendEl.innerText = "Stable ➖";
+                    trendEl.style.color = "#a0aec0";
+                }
+            }
+
+            // 5. Energy Mode
+            const energyEl = document.getElementById('energy-mode');
+            if (gas > 400) {
+                energyEl.innerText = "High Performance";
+                energyEl.style.color = "var(--hazardous)";
+            } else {
+                energyEl.innerText = "Energy Saving";
+                energyEl.style.color = "var(--good)";
+            }
+        }
+
+        function updateCharts() {
+            gasChartInstance.update();
+            tempChartInstance.update();
+        }
+
+        function handleAlerts(gas) {
+            const banner = document.getElementById('alert-banner');
+            if (gas > 400) {
+                banner.style.display = 'block';
+                // Trigger browser notification if permitted
+                if ("Notification" in window && Notification.permission === 'granted') {
+                    // Prevent spamming notification every 5 seconds. Use a simple throttle logic.
+                    if (!window.lastNotificationTime || (Date.now() - window.lastNotificationTime > 60000)) {
+                        new Notification("⚠️ Air Quality Alert", {
+                            body: "High Pollution Detected! Gas levels > 400 ppm.",
+                            icon: "https://cdn-icons-png.flaticon.com/512/564/564246.png"
+                        });
+                        window.lastNotificationTime = Date.now();
+                    }
+                }
+            } else {
+                banner.style.display = 'none';
+            }
+        }
+
+        function calculateAnalytics() {
+            if (gasDataHistory.length === 0) return;
+
+            const maxGas = Math.max(...gasDataHistory);
+            const minGas = Math.min(...gasDataHistory);
+            const sumGas = gasDataHistory.reduce((a, b) => a + b, 0);
+            const avgGas = (sumGas / gasDataHistory.length).toFixed(1);
+
+            document.getElementById('avg-gas').innerText = avgGas;
+            document.getElementById('min-gas').innerText = minGas;
+            document.getElementById('max-gas').innerText = maxGas;
+        }
+
+        // Helper function for smoothly animating number changes
+        function animateValue(element, start, end, duration) {
+            let startTimestamp = null;
+            const step = (timestamp) => {
+                if (!startTimestamp) startTimestamp = timestamp;
+                const progress = Math.min((timestamp - startTimestamp) / duration, 1);
+                // Ease out quad
+                const easeProgress = progress * (2 - progress);
+                element.innerText = (start + easeProgress * (end - start)).toFixed(1);
+                if (progress < 1) {
+                    window.requestAnimationFrame(step);
+                }
+            };
+            window.requestAnimationFrame(step);
+        }
+
+        // Initialization
+        window.onload = () => {
+            initCharts();
+            fetchData();
+            // Auto fetch every 5 seconds
+            setInterval(fetchData, 5000);
+        };
+    </script>
+</body>
+
+</html>
